@@ -1,0 +1,52 @@
+[package]
+name = "homesh-firmware"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.95"
+
+[lib]
+test = false
+bench = false
+
+[[bin]]
+name = "homesh"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+homesh-common = { path = "../common" }
+critical-section = "1"
+esp-hal = { version = "~1.2.2", features = ["esp32c3", "unstable", "log-04"] }
+esp-rtos = { version = "0.4.0", features = ["embassy", "esp-radio", "esp-alloc", "esp32c3", "log-04"] }
+esp-radio = { version = "1.0.0-beta.1", features = ["esp32c3", "esp-now", "esp-alloc", "unstable", "log-04"] }
+esp-alloc = { version = "0.11.0", features = ["esp32c3"] }
+esp-bootloader-esp-idf = { version = "0.6.0", features = ["esp32c3", "log-04"] }
+esp-println = { version = "0.18.0", features = ["esp32c3", "log-04"] }
+esp-backtrace = { version = "0.20.0", features = ["esp32c3", "panic-handler", "println"] }
+esp-storage = { version = "0.10.0", features = ["esp32c3", "embedded-storage"] }
+embedded-storage = "0.3.2"
+embassy-executor = { version = "0.10.0", features = ["log"] }
+embassy-time = { version = "0.5.0", features = ["log"] }
+embassy-sync = "0.8"
+embassy-futures = "0.1.2"
+embedded-io-async = "0.7.0"
+static_cell = "2.1.1"
+heapless = "0.9"
+log = "0.4.27"
+# the gateway role
+embassy-net = { version = "0.9.1", features = ["tcp", "dhcpv4", "dns", "mdns", "proto-ipv4", "medium-ethernet", "log"] }
+embassy-net-wiznet = "0.3.0"
+embedded-hal-bus = { version = "0.3.0", features = ["async"] }
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast"] }
+
+[profile.dev]
+# The default debug profile is too slow and big for the chip.
+opt-level = "s"
+
+[profile.release]
+codegen-units = 1
+debug = 2
+lto = "fat"
+opt-level = "s"

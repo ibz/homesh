@@ -1,0 +1,8 @@
+# Keys: never commit (see README.md, "Make the keys").
+/secrets/
+
+# Build output
+target/
+
+# Server data from local runs
+/server/data/

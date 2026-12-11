@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>homesh</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface: #ffffff; --text: #191919; --text-2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+    --warning: #fbb315; --hover: rgba(11,11,11,0.04);
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+    --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #191919; --text: #efefef; --text-2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+      --hover: rgba(255,255,255,0.06);
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+      --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text);
+         font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px 16px 40px; }
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  h1 { font-size: 18px; margin: 0; }
+  h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+  .muted { color: var(--text-2); }
+  .ranges { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
+  .ranges button { border: 0; background: none; color: var(--text); padding: 6px 12px; font: inherit; cursor: pointer; }
+  .ranges button:hover { background: var(--hover); }
+  .ranges button[aria-pressed="true"] { font-weight: 700; background: var(--hover); }
+  .spacer { flex: 1; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-bottom: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .card:has(.card-main[aria-pressed="true"]) { border-color: var(--text-2); }
+  .card-main { display: block; width: 100%; border: 0; background: none; padding: 10px 12px;
+               cursor: pointer; text-align: left; font: inherit; color: inherit; }
+  .card-main:hover { background: var(--hover); }
+  .card-main:focus-visible { outline: 2px solid var(--text-2); outline-offset: -2px; border-radius: 10px; }
+  .card .name { font-weight: 600; display: flex; align-items: center; gap: 6px; overflow: hidden; }
+  .card .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .key { width: 14px; height: 3px; border-radius: 2px; flex: none; }
+  .card .vals { font-size: 22px; margin: 4px 0 2px; }
+  .card .vals small { font-size: 14px; color: var(--text-2); margin-left: 8px; }
+  .card .meta { font-size: 12px; color: var(--text-2); }
+  .stale { font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+  .stale svg { flex: none; }
+
+  .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 12px 4px; margin-bottom: 12px; }
+  .chart-card.loading svg { opacity: .5; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-2); margin-bottom: 4px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 14px; height: 2px; border-radius: 1px; display: inline-block; }
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; overflow: visible; outline: none; }
+  .chart svg:focus-visible { outline: 2px solid var(--text-2); outline-offset: 2px; border-radius: 4px; }
+  .chart text { fill: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .chart .dl { fill: var(--text); font-size: 12px; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border);
+         border-radius: 8px; padding: 6px 8px; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,.12);
+         white-space: nowrap; display: none; z-index: 2; }
+  .tip .row { display: flex; align-items: center; gap: 6px; }
+  .tip .row i { width: 10px; height: 2px; border-radius: 1px; }
+  .tip b { font-variant-numeric: tabular-nums; }
+  .empty { padding: 40px; text-align: center; color: var(--text-2); }
+  .hint { font-size: 12px; color: var(--text-2); margin: -8px 0 12px; }
+
+  .pending { background: var(--surface); border: 1px solid var(--warning); border-radius: 10px; padding: 12px; margin-bottom: 16px; }
+  .pending p { margin: 0 0 8px; font-size: 12px; color: var(--text-2); }
+  .pending .row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+  .pending .what { flex: 1; min-width: 220px; }
+  .pending code { font-size: 13px; word-break: break-all; }
+  .pending button { font: inherit; padding: 4px 12px; border-radius: 6px; cursor: pointer;
+                    border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+  .pending button.approve { background: var(--text); color: var(--surface); border-color: var(--text); }
+  .pending button:disabled { opacity: .5; cursor: default; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>homesh</h1>
+    <div class="ranges" role="group" aria-label="Time range" id="ranges"></div>
+    <div class="spacer"></div>
+    <div class="muted" id="status"></div>
+  </header>
+  <section class="pending" id="pending" hidden aria-live="polite">
+    <h2>Waiting for approval</h2>
+    <p>Approve only what you just set up: check that the ID matches the one in the device's log
+      (<code>homesh node aa:bb:…</code>, or the gateway's <code>gateway key …</code>).</p>
+    <div id="pending-list"></div>
+  </section>
+  <div class="cards" id="cards"></div>
+  <p class="hint" id="hint"></p>
+  <section class="chart-card" id="temp-card">
+    <h2>Temperature (°C)</h2>
+    <div class="legend" id="temp-legend"></div>
+    <div class="chart" id="temp-chart"></div>
+  </section>
+  <section class="chart-card" id="hum-card">
+    <h2>Relative humidity (%)</h2>
+    <div class="legend" id="hum-legend"></div>
+    <div class="chart" id="hum-chart"></div>
+  </section>
+  <section class="chart-card" id="press-card" hidden>
+    <h2>Air pressure (hPa)</h2>
+    <div class="legend" id="press-legend"></div>
+    <div class="chart" id="press-chart"></div>
+  </section>
+</main>
+<script>
+"use strict";
+const MAX_SERIES = 8;
+const STALE_AFTER = 5 * 60;
+// Why a card has no fresh values (as the server's log tells them apart):
+// a node that reaches the gateway sends its status every 10 min at least.
+const QUIET_AFTER = 15 * 60, NO_READINGS_AFTER = 20 * 60, NO_VALUES_AFTER = 10 * 60;
+const RANGES = [
+  { key: "6h", label: "6 h", secs: 6 * 3600 },
+  { key: "24h", label: "24 h", secs: 86400 },
+  { key: "7d", label: "7 d", secs: 7 * 86400 },
+  { key: "30d", label: "30 d", secs: 30 * 86400 },
+  { key: "1y", label: "1 y", secs: 365 * 86400 },
+];
+
+// Persisted view state. `slots` maps node id -> color slot (1..8) so that a
+// node keeps its color while selected, regardless of what else is selected.
+const saved = JSON.parse(localStorage.getItem("homesh") || "{}");
+const state = {
+  range: RANGES.some(r => r.key === saved.range) ? saved.range : "24h",
+  slots: saved.slots || null,
+  nodes: [],
+  series: {},     // id -> {step, t, temp, hum, press?}
+  serverTime: Date.now() / 1000,
+};
+const save = () => localStorage.setItem("homesh", JSON.stringify({ range: state.range, slots: state.slots }));
+const $ = id => document.getElementById(id);
+const el = (tag, attrs = {}, text) => {
+  const ns = ["svg", "path", "line", "text", "rect", "circle", "g"].includes(tag) ? "http://www.w3.org/2000/svg" : null;
+  const e = ns ? document.createElementNS(ns, tag) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+};
+const nodeName = n => n.name || n.id;
+
+// Everything that can be charted: each node's own sensor (key "<id>") and
+// each of its DS18B20 probes (key "<id>/<slot>").
+function sources() {
+  return state.nodes.flatMap(n => [
+    { key: n.id, node: n, probe: null, name: nodeName(n), latest: n.latest, lastValue: n.last_value },
+    ...(n.probes || []).map(p => ({
+      key: `${n.id}/${p.slot}`, node: n, probe: p, latest: p.latest, lastValue: p.last_value,
+      name: p.name || `${nodeName(n)} · probe ${p.slot}`,
+    })),
+  ]);
+}
+const fmt = (v, d = 1) => v == null ? "–" : v.toFixed(d);
+
+function ago(secs) {
+  if (secs < 90) return "just now";
+  if (secs < 5400) return `${Math.round(secs / 60)} min ago`;
+  if (secs < 172800) return `${Math.round(secs / 3600)} h ago`;
+  return `${Math.round(secs / 86400)} d ago`;
+}
+
+// What's wrong with a card's source, if anything: [warning, text] or null.
+function cardStatus(src) {
+  const n = src.node, now = state.serverTime, info = n.info || {};
+  const heard = n.last_seen != null ? now - n.last_seen : null;
+  const readingAge = src.latest ? now - src.latest.t : null;
+  const valueAge = src.lastValue != null ? now - src.lastValue : null;
+  const caps = info.caps || [];
+  const air = ["temp", "hum", "press"].some(c => caps.includes(c));
+  // A: nothing at all arrives.
+  if (heard == null || heard >= QUIET_AFTER)
+    return [true, `Not reaching the gateway: last heard ${heard == null ? "never" : ago(heard)}`];
+  // No air sensor by design (probes only), or the gateway without sensors.
+  if (!src.probe && n.info && !air && (caps.includes("probes") || info.hops === 0))
+    return [false, "No air sensor"];
+  // B': it reports in, but holds its readings back.
+  if (readingAge == null || readingAge >= NO_READINGS_AFTER)
+    return [true, `Connected, but sends no readings${readingAge == null ? "" : ` (last one ${ago(readingAge)})`}: ` +
+      "it hasn't got the time from a beacon yet (weak link?)"];
+  // B: readings arrive, but empty.
+  if (valueAge == null || valueAge >= NO_VALUES_AFTER)
+    return [true, `Connected, but ${src.probe ? "the probe doesn't" : "no sensor"} answer${src.probe ? "" : "s"}` +
+      (valueAge == null ? "" : `: last value ${ago(valueAge)}`) + (src.probe ? "" : " (check the wiring)")];
+  if (readingAge > STALE_AFTER) return [true, `Stale: last reading ${ago(readingAge)}`];
+  return null;
+}
+
+function freeSlot() {
+  const used = new Set(Object.values(state.slots));
+  for (let i = 1; i <= MAX_SERIES; i++) if (!used.has(i)) return i;
+  return null;
+}
+
+function toggle(id) {
+  if (state.slots[id]) delete state.slots[id];
+  else {
+    const s = freeSlot();
+    if (!s) { $("hint").textContent = `At most ${MAX_SERIES} nodes can be compared at once — deselect one first.`; return; }
+    state.slots[id] = s;
+  }
+  $("hint").textContent = "";
+  save();
+  renderCards();
+  loadSeries();
+}
+
+function renderRanges() {
+  const box = $("ranges");
+  box.replaceChildren();
+  for (const r of RANGES) {
+    const b = el("button", { type: "button", "aria-pressed": String(r.key === state.range) }, r.label);
+    b.onclick = () => { state.range = r.key; save(); renderRanges(); loadSeries(); };
+    box.append(b);
+  }
+}
+
+function warnIcon() {
+  const s = el("svg", { width: 12, height: 12, viewBox: "0 0 12 12", "aria-hidden": "true" });
+  s.append(el("path", { d: "M6 1 L11.5 11 H0.5 Z", fill: "var(--warning)" }));
+  s.append(el("rect", { x: 5.4, y: 4.2, width: 1.2, height: 3.6, fill: "#0b0b0b" }));
+  s.append(el("rect", { x: 5.4, y: 8.6, width: 1.2, height: 1.2, fill: "#0b0b0b" }));
+  return s;
+}
+
+function renderCards() {
+  const box = $("cards");
+  box.replaceChildren();
+  if (!state.nodes.length) {
+    box.append(el("div", { class: "empty" }, "No nodes yet. Once a gateway posts data, nodes appear here."));
+    return;
+  }
+  for (const src of sources()) {
+    const n = src.node, p = src.probe;
+    const slot = state.slots[src.key];
+    const card = el("div", { class: "card" });
+    const main = el("button", { type: "button", class: "card-main", "aria-pressed": String(!!slot),
+                                title: `${p ? (p.rom || `probe ${p.slot}`) + " on " : ""}${n.id} — click to ${slot ? "hide from" : "show in"} charts` });
+    const name = el("div", { class: "name" });
+    if (slot) name.append(el("i", { class: "key", style: `background:var(--s${slot})` }));
+    name.append(el("span", {}, src.name));
+    main.append(name);
+
+    const latest = src.latest;
+    const vals = el("div", { class: "vals" });
+    vals.append(document.createTextNode(latest ? `${fmt(latest.temp)} °C` : "–"));
+    if (latest && !p && latest.hum != null) vals.append(el("small", {}, `${fmt(latest.hum, 0)} %`));
+    if (latest && !p && latest.press != null) vals.append(el("small", {}, `${fmt(latest.press, 0)} hPa`));
+    main.append(vals);
+
+    const status = cardStatus(src);
+    if (status) {
+      const st = el("div", { class: "stale" });
+      if (status[0]) st.append(warnIcon());
+      st.append(document.createTextNode(status[1]));
+      main.append(st);
+    }
+    const info = n.info || {};
+    const bits = [];
+    if (p) {
+      bits.push(`probe ${p.slot} on ${nodeName(n)}`);
+      // The node's INFO lists the probes attached right now.
+      if (n.info && !(info.probes || {})[p.slot]) bits.push("not connected");
+    } else {
+      if (info.hops === 0) {
+        bits.push("gateway"); // the gateway's own sensors: no radio link
+      } else {
+        if (info.hops != null) bits.push(`${info.hops} hop${info.hops === 1 ? "" : "s"}`);
+        if (info.rssi != null) bits.push(`${info.rssi} dBm`);
+      }
+      if (info.fw) bits.push(`fw ${info.fw}`);
+    }
+    if (bits.length) main.append(el("div", { class: "meta" }, bits.join(" · ")));
+    main.onclick = () => toggle(src.key);
+    card.append(main);
+    box.append(card);
+  }
+}
+
+// ---- chart ---------------------------------------------------------------
+
+function niceTicks(lo, hi, count) {
+  const span = hi - lo || 1;
+  const raw = span / count;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const ticks = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(+v.toFixed(10));
+  return { ticks, step };
+}
+
+function timeTicks(from, to, width) {
+  const span = to - from;
+  const target = Math.max(2, Math.floor(width / 110));
+  const steps = [600, 1800, 3600, 3 * 3600, 6 * 3600, 12 * 3600, 86400, 2 * 86400, 7 * 86400, 14 * 86400, 30 * 86400, 61 * 86400];
+  const step = steps.find(s => span / s <= target) || 91 * 86400;
+  const tzOff = new Date(from * 1000).getTimezoneOffset() * 60; // align to local midnight/hours
+  const ticks = [];
+  for (let t = Math.ceil((from - tzOff) / step) * step + tzOff; t <= to; t += step) ticks.push(t);
+  const opts = step < 86400 ? { hour: "2-digit", minute: "2-digit" }
+             : step < 30 * 86400 ? { month: "short", day: "numeric" }
+             : { month: "short", year: "2-digit" };
+  return { ticks, label: t => new Date(t * 1000).toLocaleString(undefined, opts) };
+}
+
+function bisect(arr, x) {
+  let lo = 0, hi = arr.length - 1;
+  if (hi < 0) return -1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (arr[m] <= x) lo = m; else hi = m; }
+  return Math.abs(arr[lo] - x) <= Math.abs(arr[hi] - x) ? lo : hi;
+}
+
+const FIELD_NAMES = { temp: "Temperature", hum: "Humidity", press: "Air pressure" };
+
+function renderChart(box, legendBox, field, unit, decimals, from, to) {
+  // Probes measure temperature only: they stay off the humidity and pressure
+  // charts. Pressure is there only for nodes with a BME280/BMP280.
+  const series = sources().filter(s => state.slots[s.key] && state.series[s.key] && state.series[s.key][field]
+                                       && !(field !== "temp" && s.probe))
+    .map(s => ({ id: s.key, name: s.name, slot: state.slots[s.key], data: state.series[s.key] }))
+    .sort((a, b) => a.slot - b.slot);
+
+  // Legend: always present for >= 2 series; one series is named by its card.
+  legendBox.replaceChildren();
+  if (series.length >= 2) for (const s of series) {
+    const item = el("span");
+    item.append(el("i", { style: `background:var(--s${s.slot})` }), document.createTextNode(s.name));
+    legendBox.append(item);
+  }
+
+  box.replaceChildren();
+  const values = series.flatMap(s => s.data[field].filter(v => v != null));
+  if (!series.length || !values.length) {
+    box.append(el("div", { class: "empty" }, series.length ? "No data in this range." : "Select a node above to chart it."));
+    return;
+  }
+
+  const directLabels = series.length <= 4;
+  const W = box.clientWidth, H = 240;
+  const m = { l: 40, r: directLabels ? 96 : 12, t: 8, b: 24 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  let lo = Math.min(...values), hi = Math.max(...values);
+  const pad = Math.max((hi - lo) * 0.08, field === "temp" ? 0.5 : 2);
+  const { ticks: yTicks } = niceTicks(lo - pad, hi + pad, 5);
+  lo = Math.min(lo - pad, yTicks[0]); hi = Math.max(hi + pad, yTicks[yTicks.length - 1]);
+  const x = t => m.l + (t - from) / (to - from) * pw;
+  const y = v => m.t + (1 - (v - lo) / (hi - lo)) * ph;
+
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, tabindex: 0, role: "img",
+    "aria-label": `${FIELD_NAMES[field]} chart, ${series.length} node(s). Use arrow keys to read values.` });
+
+  for (const v of yTicks) {
+    if (v < lo || v > hi) continue;
+    svg.append(el("line", { x1: m.l, x2: m.l + pw, y1: y(v), y2: y(v), stroke: "var(--grid)", "stroke-width": 1 }));
+    svg.append(el("text", { x: m.l - 6, y: y(v) + 4, "text-anchor": "end" }, v.toFixed(Math.max(0, -Math.floor(Math.log10((yTicks[1] - yTicks[0]) || 1))))));
+  }
+  svg.append(el("line", { x1: m.l, x2: m.l + pw, y1: m.t + ph, y2: m.t + ph, stroke: "var(--axis)", "stroke-width": 1 }));
+  const tt = timeTicks(from, to, pw);
+  for (const t of tt.ticks) svg.append(el("text", { x: x(t), y: H - 6, "text-anchor": "middle" }, tt.label(t)));
+
+  // Lines; break where buckets are missing (node offline).
+  for (const s of series) {
+    const { t, step } = s.data, v = s.data[field];
+    let d = "", prev = null;
+    for (let i = 0; i < t.length; i++) {
+      if (v[i] == null) { prev = null; continue; }
+      const cmd = prev != null && t[i] - prev <= step * 2.5 ? "L" : "M";
+      d += `${cmd}${x(t[i]).toFixed(1)},${y(v[i]).toFixed(1)}`;
+      prev = t[i];
+    }
+    svg.append(el("path", { d, fill: "none", stroke: `var(--s${s.slot})`, "stroke-width": 2,
+                            "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  }
+
+  // Direct labels at the right end, nudged apart so they don't collide.
+  if (directLabels) {
+    const labels = series.map(s => {
+      const v = s.data[field]; let i = v.length - 1;
+      while (i >= 0 && v[i] == null) i--;
+      return i < 0 ? null : { s, y: y(v[i]) };
+    }).filter(Boolean).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < labels.length; i++) labels[i].y = Math.max(labels[i].y, labels[i - 1].y + 14);
+    for (const l of labels) {
+      const txt = l.s.name.length > 13 ? l.s.name.slice(0, 12) + "…" : l.s.name;
+      svg.append(el("text", { class: "dl", x: m.l + pw + 8, y: l.y + 4 }, txt));
+    }
+  }
+
+  // Hover / keyboard layer: crosshair snaps to the nearest bucket.
+  const cross = el("line", { y1: m.t, y2: m.t + ph, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden" });
+  const dots = el("g", { visibility: "hidden" });
+  svg.append(cross, dots);
+  const hit = el("rect", { x: m.l, y: m.t, width: pw, height: ph, fill: "transparent" });
+  svg.append(hit);
+  const tip = el("div", { class: "tip" });
+  box.append(svg, tip);
+
+  const allT = [...new Set(series.flatMap(s => s.data.t))].sort((a, b) => a - b);
+  let cur = -1;
+  const show = idx => {
+    if (idx < 0 || idx >= allT.length) return;
+    cur = idx;
+    const t = allT[idx], cx = x(t);
+    cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.setAttribute("visibility", "visible");
+    dots.replaceChildren(); dots.setAttribute("visibility", "visible");
+    const rows = [];
+    for (const s of series) {
+      const i = bisect(s.data.t, t);
+      const v = i >= 0 && s.data.t[i] === t ? s.data[field][i] : null;
+      if (v == null) continue;
+      dots.append(el("circle", { cx, cy: y(v), r: 4, fill: `var(--s${s.slot})`, stroke: "var(--surface)", "stroke-width": 2 }));
+      rows.push({ s, v });
+    }
+    rows.sort((a, b) => b.v - a.v);
+    tip.replaceChildren();
+    const step = series[0].data.step;
+    const when = new Date(t * 1000).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    tip.append(el("div", { class: "muted" }, step > 60 ? `${when} (avg of ${step >= 3600 ? step / 3600 + " h" : step / 60 + " min"})` : when));
+    if (!rows.length) tip.append(el("div", { class: "muted" }, "no data"));
+    for (const r of rows) {
+      const row = el("div", { class: "row" });
+      row.append(el("i", { style: `background:var(--s${r.s.slot})` }), el("b", {}, `${r.v.toFixed(decimals)} ${unit}`),
+                 el("span", { class: "muted" }, r.s.name));
+      tip.append(row);
+    }
+    tip.style.display = "block";
+    const tw = tip.offsetWidth;
+    tip.style.left = `${cx + 12 + tw > W ? cx - tw - 12 : cx + 12}px`;
+    tip.style.top = `${m.t}px`;
+  };
+  const hide = () => { cross.setAttribute("visibility", "hidden"); dots.setAttribute("visibility", "hidden"); tip.style.display = "none"; };
+  svg.addEventListener("pointermove", e => {
+    const r = svg.getBoundingClientRect();
+    const px = (e.clientX - r.left) * (W / r.width);
+    show(bisect(allT, from + (px - m.l) / pw * (to - from)));
+  });
+  svg.addEventListener("pointerleave", hide);
+  svg.addEventListener("blur", hide);
+  svg.addEventListener("keydown", e => {
+    const big = Math.max(1, Math.round(allT.length / 20));
+    const moves = { ArrowLeft: -1, ArrowRight: 1, PageUp: -big, PageDown: big };
+    if (e.key === "Home") show(0); else if (e.key === "End") show(allT.length - 1);
+    else if (e.key in moves) show(cur < 0 ? allT.length - 1 : Math.min(allT.length - 1, Math.max(0, cur + moves[e.key])));
+    else if (e.key === "Escape") hide(); else return;
+    e.preventDefault();
+  });
+}
+
+function renderCharts() {
+  const secs = RANGES.find(r => r.key === state.range).secs;
+  const to = state.serverTime, from = to - secs;
+  renderChart($("temp-chart"), $("temp-legend"), "temp", "°C", 1, from, to);
+  renderChart($("hum-chart"), $("hum-legend"), "hum", "%", 0, from, to);
+  // The pressure chart only when a selected node measures pressure.
+  const press = Object.keys(state.slots).some(key => state.series[key] && state.series[key].press);
+  $("press-card").hidden = !press;
+  if (press) renderChart($("press-chart"), $("press-legend"), "press", "hPa", 1, from, to);
+}
+
+// ---- data ----------------------------------------------------------------
+
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return r.json();
+}
+
+let seriesGen = 0;
+async function loadSeries() {
+  const gen = ++seriesGen;
+  const secs = RANGES.find(r => r.key === state.range).secs;
+  const to = Math.floor(state.serverTime), from = to - secs;
+  const points = Math.max(200, Math.min(2000, $("temp-chart").clientWidth || 1000));
+  const known = new Map(sources().map(s => [s.key, s]));
+  const ids = Object.keys(state.slots).filter(key => known.has(key));
+  for (const c of ["temp-card", "hum-card", "press-card"]) $(c).classList.add("loading");
+  try {
+    const results = await Promise.all(ids.map(key => {
+      const src = known.get(key);
+      const probe = src.probe ? `&probe=${src.probe.slot}` : "";
+      return getJSON(`api/series?node=${encodeURIComponent(src.node.id)}${probe}&from=${from}&to=${to}&points=${points}`)
+        .then(s => [key, s]);
+    }));
+    if (gen !== seriesGen) return; // a newer request superseded this one
+    state.series = Object.fromEntries(results);
+    renderCharts();
+  } catch (e) {
+    $("status").textContent = `Error: ${e.message}`;
+  } finally {
+    if (gen === seriesGen) for (const c of ["temp-card", "hum-card", "press-card"]) $(c).classList.remove("loading");
+  }
+}
+
+// ---- approvals (not on a read-only mirror) ---------------------------------
+
+async function loadPending() {
+  if (state.readOnly) return;
+  let p;
+  try { p = await getJSON("api/pending"); } catch { return; }
+  const rows = [
+    ...p.gateways.map(g => ({ kind: "gateway", id: g.id, first: g.first,
+      label: "Gateway", shown: `${g.id.slice(0, 16)}…${g.id.slice(-8)}` })),
+    ...p.nodes.map(n => ({ kind: "node", id: n.id, first: n.first,
+      label: "Device asking to join", shown: n.id.match(/../g).join(":") })),
+    // USB-serial chips plugged into this server: maybe a gateway board, maybe
+    // a Zigbee stick. Opened only after "Try it".
+    ...(p.usb || []).map(u => ({ kind: "usb", id: u.port, usb: u,
+      label: `USB device with a ${u.chip} chip: a homesh gateway board?`, shown: u.name })),
+  ];
+  $("pending").hidden = rows.length === 0;
+  const list = $("pending-list");
+  list.replaceChildren(...rows.map(r => {
+    const row = el("div", { class: "row" });
+    const what = el("div", { class: "what" });
+    what.append(el("div", {}, r.label), el("code", { title: r.id }, r.shown),
+      el("div", { class: "muted" }, r.usb
+        ? (r.usb.status || "Plugged into this server. Try it only if it's a homesh board: the server will open the port and greet it.")
+        : `asking since ${ago(state.serverTime - r.first)}`));
+    const act = (path, label, cls, body = { kind: r.kind, id: r.id }) => {
+      const b = el("button", { type: "button", class: cls }, label);
+      b.onclick = async () => {
+        row.querySelectorAll("button").forEach(x => x.disabled = true);
+        try {
+          const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body) });
+          if (!res.ok) throw new Error((await res.json()).error || res.status);
+        } catch (e) { $("status").textContent = `Error: ${e.message}`; }
+        loadPending();
+        if (r.kind === "node") setTimeout(refresh, 20_000); // it shows up once it has joined
+      };
+      return b;
+    };
+    if (r.usb) {
+      const tryIt = act("api/usb/try", "Try it", "approve", { port: r.id });
+      tryIt.disabled = r.usb.status === "Trying…";
+      row.append(what, tryIt, act("api/dismiss", "Ignore", ""));
+    }
+    else row.append(what, act("api/approve", "Approve", "approve"), act("api/dismiss", "Ignore", ""));
+    return row;
+  }));
+}
+
+async function refresh() {
+  try {
+    const r = await getJSON("api/nodes");
+    state.readOnly = r.read_only;
+    state.nodes = r.nodes;
+    state.serverTime = r.time;
+    if (!state.slots) { // first visit: chart the first few nodes
+      state.slots = {};
+      sources().slice(0, 4).forEach((src, i) => state.slots[src.key] = i + 1);
+      save();
+    }
+    $("status").textContent = `Updated ${new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
+    renderCards();
+    await loadSeries();
+  } catch (e) {
+    $("status").textContent = `Error: ${e.message}`;
+  }
+}
+
+renderRanges();
+refresh().then(loadPending);
+setInterval(refresh, 60_000);
+setInterval(loadPending, 5_000);
+let resizeTimer;
+addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(renderCharts, 150); });
+</script>
+</body>
+</html>

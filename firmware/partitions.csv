@@ -1,0 +1,12 @@
+# ESP32-C3 with 4 MB flash (e.g. ESP32-C3 SuperMini).
+# The "homesh" partition holds the reading log (DESIGN.md, "Measuring and storage"):
+# 2 MiB = 512 sectors x 255 entries ≈ 130k entries ≈ 90 days of 1/min readings.
+# "keys" holds the device's keys (network key; on the gateway also its signing
+# key and the server's public key), set by pairing, never in the image.
+# For OTA later, split "factory" into two ~1 MB app slots.
+# Name,    Type, SubType, Offset,   Size
+nvs,       data, nvs,     0x9000,   0x5000
+keys,      data, undefined, 0xe000, 0x1000
+phy_init,  data, phy,     0xf000,   0x1000
+factory,   app,  factory, 0x10000,  0x1F0000
+homesh,    data, undefined, 0x200000, 0x200000

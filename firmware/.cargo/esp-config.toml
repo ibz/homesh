@@ -1,0 +1,8 @@
+# Keep user/runtime configuration values in this file.
+[env]
+ESP_LOG="info"
+
+# Gateway: where the homesh server listens. An IP or a name ("myserver.local"
+# is resolved with mDNS, other names with the DNS server from DHCP).
+HOMESH_SERVER = "homesh.local:8081"
+
